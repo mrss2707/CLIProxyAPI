@@ -1,0 +1,32 @@
+# Access Portal overlay: adds a private PostgreSQL and the portal settings. See PROJECT.md.
+services:
+  cli-proxy-api:
+    depends_on:
+      portal-db:
+        condition: service_healthy
+    environment:
+      ACCESS_PORTAL_DSN: postgres://portal:${ACCESS_PORTAL_DB_PASSWORD:?set in .env}@portal-db:5432/portal?sslmode=disable
+      ACCESS_PORTAL_BASE_URL: ${ACCESS_PORTAL_BASE_URL:-}
+      # Docker bridge range: the reverse proxy on the host reaches the container through the bridge gateway.
+      ACCESS_PORTAL_TRUSTED_PROXIES: ${ACCESS_PORTAL_TRUSTED_PROXIES:-172.16.0.0/12}
+      ACCESS_PORTAL_ADMIN_USERNAME: ${ACCESS_PORTAL_ADMIN_USERNAME:-}
+      ACCESS_PORTAL_ADMIN_EMAIL: ${ACCESS_PORTAL_ADMIN_EMAIL:-}
+      ACCESS_PORTAL_ADMIN_PASSWORD: ${ACCESS_PORTAL_ADMIN_PASSWORD:-}
+
+  portal-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${ACCESS_PORTAL_DB_PASSWORD:?set in .env}
+      POSTGRES_DB: portal
+    volumes:
+      - portal-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  portal-db:

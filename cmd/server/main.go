@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/router-for-me/CLIProxyAPI/v8/extensions/accessportal"
 	configaccess "github.com/router-for-me/CLIProxyAPI/v8/internal/access/config_access"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/buildinfo"
@@ -785,6 +786,14 @@ func run() (exitStatus int) {
 					password = localMgmtPassword
 				}
 
+				closePortal, errPortal := accessportal.Bootstrap(context.Background(), cfg, &serverOptions)
+				if errPortal != nil {
+					restoreIO()
+					fmt.Fprintf(os.Stderr, "access portal error: %v\n", errPortal)
+					return 1
+				}
+				defer closePortal()
+
 				cancel, done := cmd.StartServiceBackgroundWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...)
 
 				client := tui.NewClient(cfg.Port, password)
@@ -848,6 +857,12 @@ func run() (exitStatus int) {
 			// Start the main proxy service
 			managementasset.StartAutoUpdater(context.Background(), configFilePath)
 			registry.SetLocalModelCatalogs(localModel)
+			closePortal, errPortal := accessportal.Bootstrap(context.Background(), cfg, &serverOptions)
+			if errPortal != nil {
+				logStartupErrorf("access portal error: %v", errPortal)
+				return 1
+			}
+			defer closePortal()
 			if errStart := cmd.StartServiceWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...); errStart != nil {
 				if log.StandardLogger().Out != os.Stderr {
 					_, _ = fmt.Fprintf(os.Stderr, "proxy service error: %v\n", errStart)
