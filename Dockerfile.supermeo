@@ -1,6 +1,19 @@
 # Local Docker build for the SUPERMEO deployment.
 # Mirrors the upstream Dockerfile, but copies only the Go source trees into the
 # build context (no local config or credentials) and defaults to Vietnam time.
+FROM node:22-alpine AS webui
+
+WORKDIR /src/web/access
+
+COPY web/access/package.json web/access/package-lock.json ./
+
+RUN npm ci
+
+COPY web/access ./
+
+# Vite writes to /src/extensions/accessportal/webui/dist.
+RUN npm run build
+
 FROM golang:1.26-bookworm AS builder
 
 WORKDIR /app
@@ -14,6 +27,10 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY sdk ./sdk
+COPY extensions ./extensions
+
+RUN rm -rf extensions/accessportal/webui/dist
+COPY --from=webui /src/extensions/accessportal/webui/dist ./extensions/accessportal/webui/dist
 
 ARG VERSION=dev
 ARG COMMIT=none

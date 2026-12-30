@@ -1,0 +1,3 @@
+# Built by web/access; .gitkeep keeps go:embed valid without a frontend build.
+dist/*
+!dist/.gitkeep
